@@ -1,0 +1,22 @@
+
+# Entornos virtuales
+.venv/
+venv/
+
+# Python
+__pycache__/
+*.py[cod]
+
+# Jupyter
+.ipynb_checkpoints/
+
+# Datos locales
+data/raw/
+data/processed/
+
+# Resultados generados
+reports/figures/
+
+# Configuración local
+.env
+.vscode/
