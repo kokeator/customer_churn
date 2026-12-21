@@ -1,0 +1,217 @@
+{
+  "n_customers": 7043,
+  "hypotheses": [
+    {
+      "id": "H1",
+      "title": "El riesgo se concentra en el primer año independientemente del contrato",
+      "status": "Parcialmente confirmada",
+      "verdict_tone": "warning",
+      "summary": "En contrato mensual la tasa baja del 51.4% (≤12m) al 33.5% (>12m; RR 1.53×). Sin embargo, en contratos anuales (10.5% vs 11.3%) y bienales (0.0% vs 3.0%) la permanencia contractual protege el primer año.",
+      "key_metrics": [
+        {
+          "label": "RR Mensual (≤12m vs >12m)",
+          "value": "1.53×"
+        },
+        {
+          "label": "Anual ≤12m",
+          "value": "10.5%"
+        },
+        {
+          "label": "Bienal ≤12m",
+          "value": "0.0%"
+        }
+      ],
+      "table": [
+        {
+          "contract": "Month-to-month",
+          "n_first_year": 1994,
+          "churn_first_year_pct": 51.4,
+          "n_after_first_year": 1881,
+          "churn_after_first_year_pct": 33.5,
+          "risk_ratio": 1.53
+        },
+        {
+          "contract": "One year",
+          "n_first_year": 124,
+          "churn_first_year_pct": 10.5,
+          "n_after_first_year": 1349,
+          "churn_after_first_year_pct": 11.3,
+          "risk_ratio": 0.92
+        },
+        {
+          "contract": "Two year",
+          "n_first_year": 68,
+          "churn_first_year_pct": 0.0,
+          "n_after_first_year": 1627,
+          "churn_after_first_year_pct": 3.0,
+          "risk_ratio": 0.0
+        }
+      ]
+    },
+    {
+      "id": "H2",
+      "title": "El mayor abandono en fibra óptica responde solo al precio",
+      "status": "Refutada (efecto propio)",
+      "verdict_tone": "danger",
+      "summary": "Incluso igualando el rango de factura mensual ($65–$85), fibra óptica presenta un abandono notablemente mayor que DSL. Al controlar simultáneamente por precio, antigüedad, contrato y servicios en regresión logística, fibra óptica mantiene un odds ratio de 1.72× frente a DSL.",
+      "key_metrics": [
+        {
+          "label": "Odds Ratio Fibra vs DSL",
+          "value": "1.72×"
+        },
+        {
+          "label": "Banda $65–$85 Fibra vs DSL",
+          "value": "53.5% vs 8.1%"
+        }
+      ],
+      "table": [
+        {
+          "price_band": "$45–$65",
+          "n_dsl": 1125,
+          "churn_dsl_pct": 22.2,
+          "n_fiber": 0,
+          "churn_fiber_pct": null
+        },
+        {
+          "price_band": "$65–$85",
+          "n_dsl": 665,
+          "churn_dsl_pct": 8.1,
+          "n_fiber": 1046,
+          "churn_fiber_pct": 53.5
+        },
+        {
+          "price_band": "$85–$105",
+          "n_dsl": 138,
+          "churn_dsl_pct": 2.2,
+          "n_fiber": 1532,
+          "churn_fiber_pct": 41.1
+        },
+        {
+          "price_band": ">$105",
+          "n_dsl": 0,
+          "churn_dsl_pct": null,
+          "n_fiber": 518,
+          "churn_fiber_pct": 20.8
+        }
+      ]
+    },
+    {
+      "id": "H3",
+      "title": "Seguridad online y soporte técnico reducen riesgo incluso en cohorte crítica",
+      "status": "Confirmada (asociación)",
+      "verdict_tone": "positive",
+      "summary": "Dentro de clientes mensuales con ≤12 meses e internet, quienes tienen seguridad online abandonan un 38.6% vs 61.7% sin ella (OR controlado 0.61×). Con soporte técnico: 42.8% vs 61.0% (OR 0.66×). Asociación predictiva, no causal.",
+      "key_metrics": [
+        {
+          "label": "OR Seguridad online",
+          "value": "0.61×"
+        },
+        {
+          "label": "OR Soporte técnico",
+          "value": "0.66×"
+        }
+      ],
+      "table": [
+        {
+          "service": "Seguridad online",
+          "column": "OnlineSecurity",
+          "n_with": 236,
+          "churn_with_pct": 38.6,
+          "n_without": 1370,
+          "churn_without_pct": 61.7,
+          "controlled_odds_ratio": 0.61
+        },
+        {
+          "service": "Soporte técnico",
+          "column": "TechSupport",
+          "n_with": 243,
+          "churn_with_pct": 42.8,
+          "n_without": 1363,
+          "churn_without_pct": 61.0,
+          "controlled_odds_ratio": 0.66
+        }
+      ]
+    },
+    {
+      "id": "H4",
+      "title": "La brecha del cheque electrónico persiste dentro de cada tipo de contrato",
+      "status": "Confirmada",
+      "verdict_tone": "positive",
+      "summary": "Cheque electrónico supera a los pagos automáticos en todos los contratos: +20.2 pp en mensual, +8.4 pp en anual y +4.9 pp en bienal. Tras controlar por el resto de variables, mantiene un odds ratio de 1.48× frente a transferencia automática.",
+      "key_metrics": [
+        {
+          "label": "OR Cheque electrónico",
+          "value": "1.48×"
+        },
+        {
+          "label": "Brecha en mensual",
+          "value": "+20.2 pp"
+        },
+        {
+          "label": "Brecha en bienal",
+          "value": "+4.9 pp"
+        }
+      ],
+      "table": [
+        {
+          "contract": "Month-to-month",
+          "n_echeck": 1850,
+          "churn_echeck_pct": 53.7,
+          "n_auto": 1132,
+          "churn_auto_pct": 33.5,
+          "gap_pp": 20.2
+        },
+        {
+          "contract": "One year",
+          "n_echeck": 347,
+          "churn_echeck_pct": 18.4,
+          "n_auto": 789,
+          "churn_auto_pct": 10.0,
+          "gap_pp": 8.4
+        },
+        {
+          "contract": "Two year",
+          "n_echeck": 168,
+          "churn_echeck_pct": 7.7,
+          "n_auto": 1145,
+          "churn_auto_pct": 2.8,
+          "gap_pp": 4.9
+        }
+      ]
+    },
+    {
+      "id": "H5",
+      "title": "El género no aporta señal predictiva relevante",
+      "status": "Confirmada",
+      "verdict_tone": "positive",
+      "summary": "Test chi-cuadrado sin evidencia de asociación (χ² = 0.484, p = 0.487; mujeres 26.9% vs hombres 26.2%). En validación cruzada 5-fold, eliminar 'gender' cambia Average Precision en -0.0000 y ROC-AUC en +0.0000.",
+      "key_metrics": [
+        {
+          "label": "p-valor (χ²)",
+          "value": "0.487"
+        },
+        {
+          "label": "Δ AP sin género",
+          "value": "-0.0000"
+        },
+        {
+          "label": "Δ ROC-AUC sin género",
+          "value": "+0.0000"
+        }
+      ],
+      "stats": {
+        "chi2": 0.4841,
+        "p_value": 0.4866,
+        "female_churn_pct": 26.92,
+        "male_churn_pct": 26.16,
+        "ap_with_gender": 0.6627,
+        "ap_without_gender": 0.6627,
+        "ap_delta": -0.0,
+        "roc_auc_with_gender": 0.8473,
+        "roc_auc_without_gender": 0.8474,
+        "roc_auc_delta": 0.0
+      }
+    }
+  ],
+  "disclaimer": "Los odds ratios y comparaciones estratificadas reflejan asociaciones estadísticas observacionales sobre un dataset sintético de IBM; no demuestran causalidad."
+}
