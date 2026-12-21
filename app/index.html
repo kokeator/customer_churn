@@ -1,0 +1,663 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Telecom Customer Churn Studio · Predicción y Retención</title>
+  <meta name="description" content="Plataforma analítica de predicción calibrada de abandono de clientes (Telco Churn), explicabilidad Shapley local, simulación What-If, scoring batch y optimización de ROI." />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230E5A6D'/%3E%3Crect x='11' y='6' width='10' height='20' rx='3' fill='%23FFFFFF' fill-opacity='0.92'/%3E%3C/svg%3E" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <header class="site-header" id="site-header">
+    <div class="header-inner">
+      <div class="brand-block">
+        <span class="brand-mark" aria-hidden="true"></span>
+        <div>
+          <span class="brand-name">Churn Studio</span>
+          <span class="brand-sub">Telecom Analytics</span>
+        </div>
+      </div>
+
+      <nav class="main-nav" aria-label="Navegación principal">
+        <button type="button" class="nav-tab is-active" data-view="overview" id="tab-overview">Resumen Ejecutivo</button>
+        <button type="button" class="nav-tab" data-view="simulator" id="tab-simulator">Simulador Individual</button>
+        <button type="button" class="nav-tab" data-view="batch" id="tab-batch">Evaluación Batch</button>
+        <button type="button" class="nav-tab" data-view="models" id="tab-models">Modelos e Hipótesis</button>
+        <button type="button" class="nav-tab" data-view="roi" id="tab-roi">Umbral y ROI</button>
+      </nav>
+
+      <div class="header-meta" id="header-model-status">
+        <span class="status-label">Modelo activo</span>
+        <span class="status-value" id="header-champion-name">Cargando…</span>
+      </div>
+    </div>
+  </header>
+
+  <main class="page-main">
+    <div class="page-title-bar">
+      <div>
+        <h1 id="page-heading">Resumen Ejecutivo</h1>
+        <p class="page-lead" id="page-lead">Panorama de riesgo, segmentos críticos y capacidad de captura del modelo sobre clientes holdout no vistos en entrenamiento.</p>
+      </div>
+      <div class="title-actions">
+        <button type="button" class="btn btn-secondary btn-sm" id="btn-quick-sim">Probar simulador</button>
+      </div>
+    </div>
+
+    <div id="global-toast" class="toast" role="status" aria-live="polite" hidden></div>
+
+    <!-- ══════════════════════════════════════════════════════════════════ -->
+    <!-- VISTA 1: RESUMEN EJECUTIVO                                         -->
+    <!-- ══════════════════════════════════════════════════════════════════ -->
+    <section class="view-section is-active" id="view-overview" aria-labelledby="tab-overview">
+      <div class="kpi-strip">
+        <article class="kpi-cell">
+          <span class="kpi-label">Tasa base de abandono</span>
+          <span class="kpi-value" id="kpi-base-churn">—</span>
+          <span class="kpi-foot" id="kpi-total-records">Dataset IBM Telco</span>
+        </article>
+        <article class="kpi-cell">
+          <span class="kpi-label">Clientes evaluados (holdout)</span>
+          <span class="kpi-value" id="kpi-test-records">—</span>
+          <span class="kpi-foot" id="kpi-high-risk-count">— en riesgo alto</span>
+        </article>
+        <article class="kpi-cell">
+          <span class="kpi-label">Ingreso mensual en riesgo</span>
+          <span class="kpi-value" id="kpi-revenue-risk">—</span>
+          <span class="kpi-foot" id="kpi-revenue-total">Σ (Cuota × Prob.) en holdout</span>
+        </article>
+        <article class="kpi-cell">
+          <span class="kpi-label">Captura Top 20% (Lift D1)</span>
+          <span class="kpi-value" id="kpi-top20-capture">—</span>
+          <span class="kpi-foot" id="kpi-roc-ap">ROC-AUC — · AP —</span>
+        </article>
+      </div>
+
+      <div class="grid-overview-main">
+        <article class="panel panel-span-7">
+          <div class="panel-header">
+            <div>
+              <h2>Matriz de Prioridad · Riesgo vs. Ingreso Mensual</h2>
+              <p class="panel-desc">Cada punto representa un cliente del conjunto holdout. Prioriza el cuadrante superior derecho.</p>
+            </div>
+            <div class="pill-group" id="scatter-contract-filter" role="group" aria-label="Filtrar por contrato">
+              <button type="button" class="pill is-active" data-contract="Todos">Todos</button>
+              <button type="button" class="pill" data-contract="Month-to-month">Mensual</button>
+              <button type="button" class="pill" data-contract="One year">Anual</button>
+              <button type="button" class="pill" data-contract="Two year">Bienal</button>
+            </div>
+          </div>
+          <div class="chart-wrap" id="scatter-chart-container"></div>
+          <div class="chart-legend">
+            <span class="legend-item"><i class="dot dot-high"></i>Riesgo Alto (≥50%)</span>
+            <span class="legend-item"><i class="dot dot-medium"></i>Riesgo Medio (25–50%)</span>
+            <span class="legend-item"><i class="dot dot-low"></i>Riesgo Bajo (&lt;25%)</span>
+            <span class="legend-hint">Haz clic en un punto para inspeccionarlo en el simulador.</span>
+          </div>
+        </article>
+
+        <article class="panel panel-span-5">
+          <div class="panel-header">
+            <div>
+              <h2>Tasa de abandono por segmento</h2>
+              <p class="panel-desc">Proporción histórica observada sobre los 7.043 clientes.</p>
+            </div>
+          </div>
+          <div class="pill-group segment-switcher" id="segment-switcher" role="group" aria-label="Seleccionar dimensión">
+            <button type="button" class="pill is-active" data-segment="contract">Contrato</button>
+            <button type="button" class="pill" data-segment="internet_service">Internet</button>
+            <button type="button" class="pill" data-segment="payment_method">Pago</button>
+            <button type="button" class="pill" data-segment="tenure_band">Antigüedad</button>
+          </div>
+          <div class="segment-bars" id="segment-bars-container"></div>
+        </article>
+      </div>
+
+      <article class="panel">
+        <div class="panel-header">
+          <div>
+            <h2>Ganancia acumulada y Lift por deciles (holdout test)</h2>
+            <p class="panel-desc">Ordenando los clientes de mayor a menor probabilidad predicha, qué porcentaje de abandonos reales se captura al contactar solo los primeros deciles.</p>
+          </div>
+        </div>
+        <div class="decile-layout">
+          <div class="chart-wrap" id="lift-chart-container"></div>
+          <div class="table-scroll">
+            <table class="data-table data-table-compact" id="decile-table">
+              <thead>
+                <tr>
+                  <th>Decil</th>
+                  <th class="num">Clientes</th>
+                  <th class="num">Tasa real</th>
+                  <th class="num">Lift</th>
+                  <th class="num">Captura acum.</th>
+                </tr>
+              </thead>
+              <tbody id="decile-table-body"></tbody>
+            </table>
+          </div>
+        </div>
+      </article>
+    </section>
+
+    <!-- ══════════════════════════════════════════════════════════════════ -->
+    <!-- VISTA 2: SIMULADOR INDIVIDUAL                                      -->
+    <!-- ══════════════════════════════════════════════════════════════════ -->
+    <section class="view-section" id="view-simulator" aria-labelledby="tab-simulator" hidden>
+      <div class="preset-toolbar">
+        <div class="preset-group" role="group" aria-label="Perfiles predefinidos">
+          <span class="toolbar-label">Perfiles rápidos:</span>
+          <button type="button" class="btn btn-chip" data-preset="high_risk" id="preset-high-risk">Fibra mensual · Alto riesgo</button>
+          <button type="button" class="btn btn-chip" data-preset="new_dsl" id="preset-new-dsl">Nuevo cliente · DSL</button>
+          <button type="button" class="btn btn-chip" data-preset="mid_annual" id="preset-mid-annual">Contrato anual · Riesgo medio</button>
+          <button type="button" class="btn btn-chip" data-preset="loyal_two_year" id="preset-loyal">Fiel · Bienal protegido</button>
+        </div>
+        <button type="button" class="btn btn-secondary btn-sm" id="btn-random-customer">Cargar cliente real aleatorio</button>
+      </div>
+
+      <div class="simulator-layout">
+        <!-- Columna izquierda: formulario ergonómico -->
+        <form class="panel sim-form" id="customer-form" novalidate>
+          <div class="form-group-block">
+            <div class="form-block-head">
+              <h2>Relación contractual y facturación</h2>
+              <span class="customer-id-badge" id="sim-customer-id">Perfil personalizado</span>
+            </div>
+
+            <div class="slider-grid">
+              <div class="field">
+                <div class="field-top">
+                  <label for="f-tenure">Antigüedad</label>
+                  <output class="mono-val" id="out-tenure" for="f-tenure">4 meses</output>
+                </div>
+                <input type="range" id="f-tenure" name="tenure" min="0" max="72" step="1" value="4" />
+                <div class="range-scale"><span>0 m</span><span>36 m</span><span>72 m</span></div>
+              </div>
+
+              <div class="field">
+                <div class="field-top">
+                  <label for="f-monthly">Cargo mensual ($)</label>
+                  <output class="mono-val" id="out-monthly" for="f-monthly">$94.50</output>
+                </div>
+                <input type="range" id="f-monthly" name="MonthlyCharges" min="18" max="120" step="0.05" value="94.5" />
+                <div class="range-scale"><span>$18</span><span>$69</span><span>$120</span></div>
+              </div>
+            </div>
+
+            <div class="field-row-2">
+              <div class="field">
+                <label for="f-total">Cargo total acumulado ($)</label>
+                <input type="number" id="f-total" name="TotalCharges" min="0" max="15000" step="0.5" value="378" class="input-control mono-input" />
+              </div>
+              <label class="inline-check">
+                <input type="checkbox" id="f-auto-total" checked />
+                <span>Calcular automáticamente (antigüedad × mensual)</span>
+              </label>
+            </div>
+
+            <div class="field">
+              <span class="field-label">Tipo de contrato</span>
+              <div class="segmented-control" data-field="Contract" id="seg-Contract">
+                <button type="button" class="seg-btn is-active" data-value="Month-to-month">Mensual</button>
+                <button type="button" class="seg-btn" data-value="One year">Anual (1 año)</button>
+                <button type="button" class="seg-btn" data-value="Two year">Bienal (2 años)</button>
+              </div>
+            </div>
+
+            <div class="field-row-2">
+              <div class="field">
+                <label for="f-payment">Método de pago</label>
+                <select id="f-payment" name="PaymentMethod" class="input-control">
+                  <option value="Electronic check" selected>Cheque electrónico</option>
+                  <option value="Mailed check">Cheque postal</option>
+                  <option value="Bank transfer (automatic)">Transferencia automática</option>
+                  <option value="Credit card (automatic)">Tarjeta automática</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="f-paperless">Factura electrónica</label>
+                <select id="f-paperless" name="PaperlessBilling" class="input-control">
+                  <option value="Yes" selected>Sí</option>
+                  <option value="No">No</option>
+                </select>
+              </div>
+            </div>
+          </div>
+
+          <div class="form-divider"></div>
+
+          <div class="form-group-block">
+            <h2>Servicios contratados</h2>
+            <div class="field">
+              <span class="field-label">Servicio de internet</span>
+              <div class="segmented-control" data-field="InternetService" id="seg-InternetService">
+                <button type="button" class="seg-btn is-active" data-value="Fiber optic">Fibra óptica</button>
+                <button type="button" class="seg-btn" data-value="DSL">DSL</button>
+                <button type="button" class="seg-btn" data-value="No">Sin internet</button>
+              </div>
+            </div>
+
+            <div class="toggle-grid" id="internet-addons-grid">
+              <label class="toggle-card">
+                <input type="checkbox" id="f-OnlineSecurity" data-addon="OnlineSecurity" />
+                <span>Seguridad online</span>
+              </label>
+              <label class="toggle-card">
+                <input type="checkbox" id="f-TechSupport" data-addon="TechSupport" />
+                <span>Soporte técnico</span>
+              </label>
+              <label class="toggle-card">
+                <input type="checkbox" id="f-OnlineBackup" data-addon="OnlineBackup" />
+                <span>Copia de seguridad</span>
+              </label>
+              <label class="toggle-card">
+                <input type="checkbox" id="f-DeviceProtection" data-addon="DeviceProtection" />
+                <span>Protección dispositivo</span>
+              </label>
+              <label class="toggle-card">
+                <input type="checkbox" id="f-StreamingTV" data-addon="StreamingTV" checked />
+                <span>TV en streaming</span>
+              </label>
+              <label class="toggle-card">
+                <input type="checkbox" id="f-StreamingMovies" data-addon="StreamingMovies" checked />
+                <span>Películas streaming</span>
+              </label>
+            </div>
+
+            <div class="field-row-2">
+              <div class="field">
+                <label for="f-phone">Servicio telefónico</label>
+                <select id="f-phone" name="PhoneService" class="input-control">
+                  <option value="Yes" selected>Sí</option>
+                  <option value="No">No</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="f-multiline">Líneas múltiples</label>
+                <select id="f-multiline" name="MultipleLines" class="input-control">
+                  <option value="No" selected>No</option>
+                  <option value="Yes">Sí</option>
+                  <option value="No phone service">Sin teléfono</option>
+                </select>
+              </div>
+            </div>
+          </div>
+
+          <div class="form-divider"></div>
+
+          <div class="form-group-block">
+            <h2>Perfil demográfico</h2>
+            <div class="field-row-4">
+              <div class="field">
+                <label for="f-gender">Género</label>
+                <select id="f-gender" name="gender" class="input-control">
+                  <option value="Female">Mujer</option>
+                  <option value="Male">Hombre</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="f-senior">Mayor de 65</label>
+                <select id="f-senior" name="SeniorCitizen" class="input-control">
+                  <option value="0" selected>No</option>
+                  <option value="1">Sí</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="f-partner">Con pareja</label>
+                <select id="f-partner" name="Partner" class="input-control">
+                  <option value="No" selected>No</option>
+                  <option value="Yes">Sí</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="f-dependents">Dependientes</label>
+                <select id="f-dependents" name="Dependents" class="input-control">
+                  <option value="No" selected>No</option>
+                  <option value="Yes">Sí</option>
+                </select>
+              </div>
+            </div>
+          </div>
+        </form>
+
+        <!-- Columna derecha: Gauge + Shapley + What-If -->
+        <div class="sim-results-col">
+          <article class="panel gauge-panel">
+            <div class="gauge-layout">
+              <div class="gauge-svg-wrap" id="risk-gauge-wrap"></div>
+              <div class="gauge-metrics">
+                <div class="tier-row">
+                  <span class="risk-badge" id="sim-risk-badge">—</span>
+                  <span class="mono-subtle" id="sim-threshold-note">Umbral ROI OOF: —</span>
+                </div>
+                <div class="mini-kpi-grid">
+                  <div>
+                    <span class="mini-label">Riesgo mensual</span>
+                    <span class="mini-value" id="sim-monthly-risk">—</span>
+                  </div>
+                  <div>
+                    <span class="mini-label">Exposición 12m</span>
+                    <span class="mini-value" id="sim-annual-risk">—</span>
+                  </div>
+                </div>
+                <p class="gauge-caption" id="sim-summary-caption">Ajusta cualquier variable del formulario para recalcular la probabilidad calibrada al instante.</p>
+              </div>
+            </div>
+          </article>
+
+          <article class="panel">
+            <div class="panel-header compact">
+              <div>
+                <h2>Explicabilidad local (Shapley por variable)</h2>
+                <p class="panel-desc" id="shap-base-desc">Descomposición aditiva exacta respecto al valor base del modelo.</p>
+              </div>
+            </div>
+            <div class="shap-chart" id="shap-waterfall-container"></div>
+          </article>
+
+          <article class="panel">
+            <div class="panel-header compact">
+              <div>
+                <h2>Simulador «¿Qué pasaría si…?»</h2>
+                <p class="panel-desc">Palancas accionables ordenadas por mayor reducción estimada del riesgo.</p>
+              </div>
+            </div>
+            <div class="whatif-list" id="whatif-container"></div>
+            <p class="method-note" id="whatif-disclaimer">Estas simulaciones reflejan variaciones en la probabilidad predicha según patrones observacionales; no garantizan un efecto causal.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- ══════════════════════════════════════════════════════════════════ -->
+    <!-- VISTA 3: EVALUACIÓN BATCH (CSV)                                    -->
+    <!-- ══════════════════════════════════════════════════════════════════ -->
+    <section class="view-section" id="view-batch" aria-labelledby="tab-batch" hidden>
+      <article class="panel drop-panel">
+        <div class="drop-zone" id="csv-drop-zone" tabindex="0" role="button" aria-label="Arrastrar o seleccionar archivo CSV">
+          <input type="file" id="csv-file-input" accept=".csv" hidden />
+          <div class="drop-content">
+            <p class="drop-title">Arrastra aquí tu archivo CSV o pulsa para seleccionarlo</p>
+            <p class="drop-sub">Compatible con el esquema estándar de 19 variables de IBM Telco (<code>customerID</code> opcional).</p>
+            <div class="drop-actions">
+              <button type="button" class="btn btn-primary" id="btn-run-demo-batch">Analizar muestra de 500 clientes</button>
+              <a class="btn btn-secondary" href="/api/portfolio/sample-csv?rows=500" download="telco_sample_clientes.csv" id="btn-download-sample">Descargar CSV de ejemplo</a>
+            </div>
+          </div>
+        </div>
+      </article>
+
+      <div id="batch-results-area" hidden>
+        <div class="kpi-strip kpi-strip-4">
+          <article class="kpi-cell">
+            <span class="kpi-label">Clientes puntuados</span>
+            <span class="kpi-value" id="batch-total">—</span>
+            <span class="kpi-foot" id="batch-avg-prob">Prob. media —</span>
+          </article>
+          <article class="kpi-cell">
+            <span class="kpi-label">Riesgo Alto (≥50%)</span>
+            <span class="kpi-value text-high" id="batch-high">—</span>
+            <span class="kpi-foot" id="batch-high-pct">— del total</span>
+          </article>
+          <article class="kpi-cell">
+            <span class="kpi-label">Riesgo Medio (25–50%)</span>
+            <span class="kpi-value text-medium" id="batch-medium">—</span>
+            <span class="kpi-foot" id="batch-medium-pct">— del total</span>
+          </article>
+          <article class="kpi-cell">
+            <span class="kpi-label">Ingreso mensual en riesgo</span>
+            <span class="kpi-value" id="batch-revenue-risk">—</span>
+            <span class="kpi-foot">Exportable a CSV</span>
+          </article>
+        </div>
+
+        <article class="panel">
+          <div class="table-toolbar">
+            <div class="toolbar-left">
+              <input type="search" id="batch-search" class="input-control search-input" placeholder="Buscar por customerID…" />
+              <div class="pill-group" id="batch-tier-filter" role="group" aria-label="Filtrar por nivel de riesgo">
+                <button type="button" class="pill is-active" data-tier="Todos">Todos</button>
+                <button type="button" class="pill" data-tier="Alto">Alto</button>
+                <button type="button" class="pill" data-tier="Medio">Medio</button>
+                <button type="button" class="pill" data-tier="Bajo">Bajo</button>
+              </div>
+            </div>
+            <button type="button" class="btn btn-secondary btn-sm" id="btn-export-batch">Exportar resultados CSV</button>
+          </div>
+          <p class="table-hint">Haz clic en cualquier fila para abrir ese cliente en el Simulador Individual con explicación Shapley y palancas What-If.</p>
+          <div class="table-scroll">
+            <table class="data-table data-table-hover" id="batch-table">
+              <thead>
+                <tr>
+                  <th data-sort="customerID">Cliente</th>
+                  <th data-sort="Contract">Contrato</th>
+                  <th data-sort="InternetService">Internet</th>
+                  <th data-sort="tenure" class="num">Antigüedad</th>
+                  <th data-sort="MonthlyCharges" class="num">Cuota ($)</th>
+                  <th data-sort="churn_probability" class="num">Prob. Abandono</th>
+                  <th>Riesgo</th>
+                  <th data-sort="monthly_revenue_at_risk" class="num">Riesgo / mes ($)</th>
+                </tr>
+              </thead>
+              <tbody id="batch-table-body"></tbody>
+            </table>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <!-- ══════════════════════════════════════════════════════════════════ -->
+    <!-- VISTA 4: MODELOS E HIPÓTESIS                                       -->
+    <!-- ══════════════════════════════════════════════════════════════════ -->
+    <section class="view-section" id="view-models" aria-labelledby="tab-models" hidden>
+      <article class="panel">
+        <div class="panel-header">
+          <div>
+            <h2>Benchmark en validación cruzada 5-fold (solo X_train)</h2>
+            <p class="panel-desc">Todos los modelos se ajustan y comparan sin tocar el conjunto holdout. El campeón se elige por Average Precision y calidad de calibración (Brier score).</p>
+          </div>
+          <span class="mono-subtle" id="models-test-summary">Test holdout: —</span>
+        </div>
+        <div class="table-scroll">
+          <table class="data-table" id="cv-benchmark-table">
+            <thead>
+              <tr>
+                <th>Modelo</th>
+                <th class="num">Average Precision</th>
+                <th class="num">ROC-AUC</th>
+                <th class="num">F1 (0.50)</th>
+                <th class="num">Precision</th>
+                <th class="num">Recall</th>
+                <th class="num">Brier Score ↓</th>
+              </tr>
+            </thead>
+            <tbody id="cv-benchmark-body"></tbody>
+          </table>
+        </div>
+      </article>
+
+      <div class="curves-grid">
+        <article class="panel">
+          <h3>Curva Precision-Recall</h3>
+          <p class="panel-desc">Holdout test · métrica principal ante desbalanceo.</p>
+          <div class="chart-wrap" id="pr-curve-container"></div>
+        </article>
+        <article class="panel">
+          <h3>Curva ROC</h3>
+          <p class="panel-desc">Capacidad de ordenación global TPR vs. FPR.</p>
+          <div class="chart-wrap" id="roc-curve-container"></div>
+        </article>
+        <article class="panel">
+          <h3>Curva de Calibración</h3>
+          <p class="panel-desc">Correspondencia entre probabilidad predicha y frecuencia real.</p>
+          <div class="chart-wrap" id="cal-curve-container"></div>
+        </article>
+      </div>
+
+      <article class="panel">
+        <div class="panel-header">
+          <div>
+            <h2>Importancia global por permutación (Top 15 variables originales)</h2>
+            <p class="panel-desc">Caída media de Average Precision (con ±1 desviación estándar) al permutar cada variable en el conjunto de test.</p>
+          </div>
+        </div>
+        <div class="perm-chart" id="perm-importance-container"></div>
+      </article>
+
+      <article class="panel">
+        <div class="panel-header">
+          <div>
+            <h2>Validación de las 5 hipótesis del EDA (Notebook 01)</h2>
+            <p class="panel-desc">Contrastes estratificados, test χ², odds ratios controlados mediante regresión logística multivariable y ablación en CV 5-fold.</p>
+          </div>
+        </div>
+        <div class="hypotheses-grid" id="hypotheses-container"></div>
+        <p class="method-note" id="hypotheses-disclaimer"></p>
+      </article>
+    </section>
+
+    <!-- ══════════════════════════════════════════════════════════════════ -->
+    <!-- VISTA 5: UMBRAL Y ROI                                              -->
+    <!-- ══════════════════════════════════════════════════════════════════ -->
+    <section class="view-section" id="view-roi" aria-labelledby="tab-roi" hidden>
+      <div class="roi-layout">
+        <aside class="panel roi-controls">
+          <h2>Supuestos de campaña</h2>
+          <p class="panel-desc">Ajusta parámetros operativos para estimar el impacto financiero sobre el holdout test (n = 1.409).</p>
+
+          <div class="preset-stack">
+            <button type="button" class="btn btn-chip" id="roi-preset-biz">Óptimo ROI (OOF)</button>
+            <button type="button" class="btn btn-chip" id="roi-preset-f1">Óptimo F1 (OOF)</button>
+            <button type="button" class="btn btn-chip" id="roi-preset-050">Estándar 0.50</button>
+          </div>
+
+          <div class="field">
+            <div class="field-top">
+              <label for="roi-threshold">Umbral de decisión</label>
+              <output class="mono-val" id="out-roi-threshold">0.35</output>
+            </div>
+            <input type="range" id="roi-threshold" min="0.05" max="0.90" step="0.025" value="0.35" />
+            <div class="range-scale"><span>0.05</span><span>0.48</span><span>0.90</span></div>
+          </div>
+
+          <div class="field">
+            <div class="field-top">
+              <label for="roi-cost">Coste por cliente contactado ($)</label>
+              <output class="mono-val" id="out-roi-cost">$40</output>
+            </div>
+            <input type="range" id="roi-cost" min="5" max="200" step="5" value="40" />
+            <div class="range-scale"><span>$5</span><span>$100</span><span>$200</span></div>
+          </div>
+
+          <div class="field">
+            <div class="field-top">
+              <label for="roi-save-rate">Tasa de éxito estimada (%)</label>
+              <output class="mono-val" id="out-roi-save">30%</output>
+            </div>
+            <input type="range" id="roi-save-rate" min="5" max="80" step="5" value="30" />
+            <div class="range-scale"><span>5%</span><span>40%</span><span>80%</span></div>
+          </div>
+
+          <div class="field">
+            <div class="field-top">
+              <label for="roi-months">Horizonte retenido (meses)</label>
+              <output class="mono-val" id="out-roi-months">12 m</output>
+            </div>
+            <input type="range" id="roi-months" min="3" max="36" step="3" value="12" />
+            <div class="range-scale"><span>3 m</span><span>18 m</span><span>36 m</span></div>
+          </div>
+
+          <p class="method-note" id="roi-note"></p>
+        </aside>
+
+        <div class="roi-results">
+          <div class="kpi-strip kpi-strip-4">
+            <article class="kpi-cell">
+              <span class="kpi-label">Beneficio neto estimado</span>
+              <span class="kpi-value" id="roi-net-benefit">—</span>
+              <span class="kpi-foot" id="roi-best-ref">Ref. OOF: —</span>
+            </article>
+            <article class="kpi-cell">
+              <span class="kpi-label">Retorno (ROI)</span>
+              <span class="kpi-value" id="roi-pct">—</span>
+              <span class="kpi-foot">Beneficio / Coste campaña</span>
+            </article>
+            <article class="kpi-cell">
+              <span class="kpi-label">Ingreso protegido</span>
+              <span class="kpi-value text-protect" id="roi-saved">—</span>
+              <span class="kpi-foot" id="roi-cost-total">Coste campaña: —</span>
+            </article>
+            <article class="kpi-cell">
+              <span class="kpi-label">Clientes contactados</span>
+              <span class="kpi-value" id="roi-flagged">—</span>
+              <span class="kpi-foot" id="roi-pr-f1">P — · R — · F1 —</span>
+            </article>
+          </div>
+
+          <article class="panel">
+            <div class="panel-header compact">
+              <div>
+                <h2>Curva de Beneficio Neto y Precision / Recall vs. Umbral</h2>
+                <p class="panel-desc">La línea vertical marca el umbral activo frente al resto de opciones operativas.</p>
+              </div>
+            </div>
+            <div class="chart-wrap" id="roi-curve-container"></div>
+            <div class="chart-legend">
+              <span class="legend-item"><i class="line-swatch swatch-primary"></i>Beneficio neto ($)</span>
+              <span class="legend-item"><i class="line-swatch swatch-protect"></i>Recall</span>
+              <span class="legend-item"><i class="line-swatch swatch-medium"></i>Precision</span>
+              <span class="legend-item"><i class="line-swatch swatch-ink"></i>Umbral activo</span>
+            </div>
+          </article>
+
+          <article class="panel">
+            <div class="panel-header compact">
+              <div>
+                <h2>Matriz de confusión operativa</h2>
+                <p class="panel-desc">Desglose exacto de aciertos y errores sobre el conjunto holdout de 1.409 clientes.</p>
+              </div>
+            </div>
+            <div class="confusion-grid" id="confusion-matrix-container">
+              <div class="cm-cell cm-tp">
+                <span class="cm-tag">Verdaderos Positivos (TP)</span>
+                <span class="cm-num" id="cm-tp">—</span>
+                <span class="cm-desc">Abandonos detectados e intervenidos a tiempo.</span>
+              </div>
+              <div class="cm-cell cm-fp">
+                <span class="cm-tag">Falsos Positivos (FP)</span>
+                <span class="cm-num" id="cm-fp">—</span>
+                <span class="cm-desc">Clientes fieles contactados (coste de incentivo innecesario).</span>
+              </div>
+              <div class="cm-cell cm-fn">
+                <span class="cm-tag">Falsos Negativos (FN)</span>
+                <span class="cm-num" id="cm-fn">—</span>
+                <span class="cm-desc">Abandonos no detectados (ingreso perdido no intervenido).</span>
+              </div>
+              <div class="cm-cell cm-tn">
+                <span class="cm-tag">Verdaderos Negativos (TN)</span>
+                <span class="cm-num" id="cm-tn">—</span>
+                <span class="cm-desc">Clientes fieles correctamente no molestados.</span>
+              </div>
+            </div>
+          </article>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="footer-inner">
+      <span>Telecom Customer Churn Studio · Pipeline scikit-learn, LightGBM, XGBoost &amp; FastAPI</span>
+      <span>Nota: dataset sintético público de IBM; las estimaciones miden riesgo observacional, no causalidad.</span>
+    </div>
+  </footer>
+
+  <div class="chart-tooltip" id="chart-tooltip" role="tooltip" hidden></div>
+
+  <script src="/static/app.js" defer></script>
+</body>
+</html>
