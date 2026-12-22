@@ -1,6 +1,19 @@
 # Telecom Customer Churn Prediction · Churn Studio
 
+[![CI](https://github.com/kokeator/customer_churn/actions/workflows/ci.yml/badge.svg)](https://github.com/kokeator/customer_churn/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-0E5A6D.svg)](LICENSE)
+
 Plataforma completa de **Machine Learning y analítica de retención** sobre el dataset **IBM Telco Customer Churn** (7.043 clientes, 21 columnas, tasa base de abandono del **26,54 %**). Incluye un *pipeline* sin fuga de información (*leakage-free*), ingeniería de variables de dominio, benchmark multi-modelo calibrado, optimización de umbral por beneficio neto (ROI), explicabilidad global (*permutation importance*) y local (*Shapley* aditivo exacto), validación estadística de las 5 hipótesis del EDA, API REST con FastAPI y una interfaz web visual interactiva (**Churn Studio**).
+
+## Interfaz visual · Churn Studio
+
+| Resumen Ejecutivo | Simulador Individual y Shapley |
+| :---: | :---: |
+| ![Resumen Ejecutivo](docs/images/01-resumen-ejecutivo.png) | ![Simulador Individual](docs/images/02-simulador-shapley.png) |
+
+| Optimización de Umbral y ROI |
+| :---: |
+| ![Umbral y ROI](docs/images/03-umbral-roi.png) |
 
 ---
 
