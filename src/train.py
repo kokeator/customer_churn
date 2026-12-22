@@ -5,9 +5,14 @@ Uso:
 """
 
 import json
+import os
 import time
 import warnings
 from typing import Any, Dict, List, Tuple
+
+os.environ.setdefault("OMP_NUM_THREADS", "1")
+os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")
+os.environ.setdefault("MKL_NUM_THREADS", "1")
 
 import joblib
 import numpy as np

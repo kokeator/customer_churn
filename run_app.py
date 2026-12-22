@@ -5,21 +5,60 @@ Uso:
 """
 
 import argparse
+import os
+import socket
 import threading
 import time
+import warnings
 import webbrowser
+from pathlib import Path
+from typing import Tuple
 
+os.environ.setdefault("OMP_NUM_THREADS", "1")
+os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")
+os.environ.setdefault("MKL_NUM_THREADS", "1")
+
+import joblib
 import uvicorn
+from sklearn.exceptions import InconsistentVersionWarning
 
 from src.config import MODEL_PATH
 
 
-def _open_browser_later(url: str, delay: float = 1.2) -> None:
-    time.sleep(delay)
+def _check_model_compatible(model_path: Path = MODEL_PATH) -> Tuple[bool, str]:
+    """Comprueba que el modelo exista y sea compatible con el entorno local actual."""
+    if not model_path.exists():
+        return False, "no existe el archivo de modelo"
     try:
-        webbrowser.open(url)
-    except Exception:
-        pass
+        with warnings.catch_warnings():
+            warnings.simplefilter("error", InconsistentVersionWarning)
+            joblib.load(model_path)
+        return True, ""
+    except Exception as exc:
+        return False, f"{type(exc).__name__}: {exc}"
+
+
+def _open_browser_when_ready(
+    host: str,
+    port: int,
+    url: str,
+    stop_event: threading.Event,
+    timeout: float = 45.0,
+) -> None:
+    """Espera a que el puerto HTTP acepte conexiones antes de abrir el navegador."""
+    deadline = time.monotonic() + timeout
+    connect_host = "127.0.0.1" if host in ("0.0.0.0", "::") else host
+    while not stop_event.is_set() and time.monotonic() < deadline:
+        try:
+            with socket.create_connection((connect_host, port), timeout=0.5):
+                if not stop_event.is_set():
+                    try:
+                        webbrowser.open(url)
+                    except Exception:
+                        pass
+                return
+        except OSError:
+            stop_event.wait(0.25)
 
 
 def main() -> None:
@@ -40,7 +79,17 @@ def main() -> None:
     )
     args = parser.parse_args()
 
-    if args.retrain or not MODEL_PATH.exists():
+    should_train = args.retrain
+    if not should_train:
+        ok, reason = _check_model_compatible(MODEL_PATH)
+        if not ok:
+            print(
+                "El modelo guardado no es compatible con tu entorno local "
+                f"({reason}).\nReentrenando automáticamente en tu máquina una sola vez..."
+            )
+            should_train = True
+
+    if should_train:
         print("Entrenando pipeline de Customer Churn...")
         from src.train import main as train_main
 
@@ -48,10 +97,18 @@ def main() -> None:
 
     url = f"http://{args.host}:{args.port}"
     print(f"Iniciando Telecom Customer Churn Studio en {url}")
+    stop_event = threading.Event()
     if not args.no_browser:
-        threading.Thread(target=_open_browser_later, args=(url,), daemon=True).start()
+        threading.Thread(
+            target=_open_browser_when_ready,
+            args=(args.host, args.port, url, stop_event),
+            daemon=True,
+        ).start()
 
-    uvicorn.run("src.api.app:app", host=args.host, port=args.port, reload=False)
+    try:
+        uvicorn.run("src.api.app:app", host=args.host, port=args.port, reload=False)
+    finally:
+        stop_event.set()
 
 
 if __name__ == "__main__":

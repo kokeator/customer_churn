@@ -104,3 +104,23 @@ def test_roi_simulate():
     assert data["portfolio_size"] == 1409
     assert len(data["curve"]) > 20
     assert "net_benefit" in data["current"]
+
+
+def test_run_app_model_compatibility_check(tmp_path):
+    from run_app import _check_model_compatible
+    from src.config import MODEL_PATH
+
+    ok, reason = _check_model_compatible(MODEL_PATH)
+    assert ok is True
+    assert reason == ""
+
+    missing = tmp_path / "missing.joblib"
+    ok_missing, reason_missing = _check_model_compatible(missing)
+    assert ok_missing is False
+    assert reason_missing
+
+    corrupt = tmp_path / "corrupt.joblib"
+    corrupt.write_bytes(b"not a valid joblib pickle stream")
+    ok_corrupt, reason_corrupt = _check_model_compatible(corrupt)
+    assert ok_corrupt is False
+    assert reason_corrupt
